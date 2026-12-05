@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>NEON DEPTHS — Roguelike</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    color: #0ff;
+    font-family: 'Courier New', monospace;
+    overflow: hidden;
+    user-select: none;
+  }
+  #game {
+    display: block;
+    margin: 0 auto;
+    background: #000;
+    cursor: crosshair;
+    image-rendering: pixelated;
+  }
+  #hud {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    pointer-events: none;
+    font-size: 12px;
+    text-shadow: 0 0 4px #0ff;
+    z-index: 10;
+  }
+  .bar {
+    width: 200px;
+    height: 14px;
+    background: rgba(0,20,30,0.7);
+    border: 1px solid #0ff;
+    margin: 4px 0;
+    position: relative;
+    box-shadow: 0 0 6px #0ff;
+  }
+  .bar-fill { height: 100%; transition: width 0.2s; }
+  .bar-label {
+    position: absolute;
+    top: 0; left: 6px;
+    line-height: 14px;
+    font-size: 10px;
+    color: #fff;
+    text-shadow: 1px 1px 0 #000;
+  }
+  #hp-fill { background: linear-gradient(90deg, #f00, #f55); }
+  #energy-fill { background: linear-gradient(90deg, #f80, #ff0); }
+  #hunger-fill { background: linear-gradient(90deg, #0a0, #0f0); }
+
+  #inventory {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    background: rgba(0,20,30,0.7);
+    border: 1px solid #0ff;
+    padding: 8px;
+    font-size: 11px;
+    min-width: 180px;
+    box-shadow: 0 0 8px #0ff;
+  }
+  #inventory h3 { color: #0ff; margin-bottom: 4px; font-size: 12px; }
+  .inv-item { padding: 2px 0; color: #aff; }
+  .coin-display {
+    color: #fd0;
+    font-weight: bold;
+    text-shadow: 0 0 6px #fd0;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+
+  #minimap {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.8);
+    box-shadow: 0 0 8px #0ff;
+  }
+
+  #log {
+    position: fixed;
+    bottom: 10px;
+    left: 10px;
+    width: 340px;
+    max-height: 120px;
+    overflow: hidden;
+    font-size: 11px;
+    background: rgba(0,20,30,0.7);
+    border: 1px solid #0ff;
+    padding: 6px;
+    box-shadow: 0 0 8px #0ff;
+  }
+  .log-entry { color: #0ff; margin: 2px 0; opacity: 0.9; }
+  .log-entry.dmg { color: #f55; }
+  .log-entry.heal { color: #5f5; }
+  .log-entry.info { color: #ff0; }
+  .log-entry.coin { color: #fd0; }
+
+  #shop-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 20, 30, 0.95);
+    border: 2px solid #fd0;
+    padding: 20px;
+    min-width: 360px;
+    box-shadow: 0 0 30px #fd0;
+    z-index: 50;
+    display: none;
+  }
+  #shop-panel h2 {
+    color: #fd0;
+    text-align: center;
+    margin-bottom: 15px;
+    text-shadow: 0 0 10px #fd0;
+    letter-spacing: 4px;
+  }
+  .shop-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px;
+    margin: 4px 0;
+    border: 1px solid #0ff;
+    background: rgba(0, 40, 60, 0.5);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .shop-item:hover {
+    background: rgba(0, 80, 120, 0.7);
+    box-shadow: 0 0 10px #0ff;
+  }
+  .shop-item.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .shop-item .name { color: #aff; }
+  .shop-item .price { color: #fd0; font-weight: bold; }
+  .shop-close {
+    margin-top: 15px;
+    text-align: center;
+    color: #888;
+    font-size: 11px;
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    text-align: center;
+  }
+  #overlay h1 {
+    font-size: 56px;
+    color: #0ff;
+    text-shadow: 0 0 20px #0ff, 3px 0 #f0f, -3px 0 #ff0;
+    letter-spacing: 8px;
+    margin-bottom: 20px;
+    animation: glitch 2s infinite;
+  }
+  #overlay h2 {
+    font-size: 28px;
+    color: #f55;
+    text-shadow: 0 0 10px #f00;
+    margin-bottom: 20px;
+  }
+  #overlay p {
+    max-width: 600px;
+    color: #aff;
+    margin: 8px 0;
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  #overlay button {
+    margin-top: 30px;
+    padding: 12px 40px;
+    background: transparent;
+    border: 2px solid #0ff;
+    color: #0ff;
+    font-family: inherit;
+    font-size: 18px;
+    cursor: pointer;
+    letter-spacing: 4px;
+    box-shadow: 0 0 10px #0ff;
+    transition: all 0.2s;
+  }
+  #overlay button:hover {
+    background: #0ff;
+    color: #000;
+    box-shadow: 0 0 20px #0ff;
+  }
+  .controls {
+    margin-top: 20px;
+    color: #888;
+    font-size: 12px;
+  }
+  @keyframes glitch {
+    0%, 100% { text-shadow: 0 0 20px #0ff, 3px 0 #f0f, -3px 0 #ff0; }
+    25% { text-shadow: 0 0 20px #0ff, -3px 0 #f0f, 3px 0 #ff0; }
+    50% { text-shadow: 0 0 20px #0ff, 2px 2px #f0f, -2px -2px #ff0; }
+    75% { text-shadow: 0 0 20px #0ff, -2px 2px #f0f, 2px -2px #ff0; }
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="1280" height="720"></canvas>
+
+<div id="hud">
+  <div>ЭТАЖ: <span id="floor">1</span> | УБИЙСТВ: <span id="kills">0</span> | ФРАГМЕНТЫ: <span id="frags">0</span>/3</div>
+  <div class="bar"><div id="hp-fill" class="bar-fill" style="width:100%"></div><div class="bar-label">HP: <span id="hp">100</span>/100</div></div>
+  <div class="bar"><div id="energy-fill" class="bar-fill" style="width:100%"></div><div class="bar-label">ТЕПЛО: <span id="energy">100</span>/100</div></div>
+  <div class="bar"><div id="hunger-fill" class="bar-fill" style="width:100%"></div><div class="bar-label">ТОПЛИВО: <span id="hunger">100</span>/100</div></div>
+</div>
+
+<div id="inventory">
+  <h3>◆ РЮКЗАК</h3>
+  <div class="coin-display">◉ МОНЕТЫ: <span id="coins">0</span></div>
+  <div id="inv-list"></div>
+</div>
+
+<canvas id="minimap" width="160" height="160"></canvas>
+
+<div id="log"></div>
+
+<div id="shop-panel">
+  <h2>◈ ТОРГОВЫЙ АВТОМАТ ◈</h2>
+  <div id="shop-items"></div>
+  <div class="shop-close">[E] или [ESC] — закрыть</div>
+</div>
+
+<div id="overlay">
+  <h1>NEON DEPTHS</h1>
+  <p>Год 2187. Поверхность мёртва. Роботы ушли под землю, но их разумы помутились от веков изоляции.</p>
+  <p>Ты — UNIT-7, последний с исправной оптической системой.</p>
+  <p style="color:#ff0;">НАЙДИ 3 ФРАГМЕНТА ЯДРА И ДОБЕРИСЬ ДО ВЫХОДА</p>
+  <p style="color:#fd0;">СОБИРАЙ МОНЕТЫ ◉ И МЕНЯЙ ИХ НА АПГРЕЙДЫ В ТОРГОВЫХ ТОЧКАХ</p>
+  <button id="start-btn">ЗАПУСК СИСТЕМ</button>
+  <div class="controls">
+    W A S D — движение | ПРОБЕЛ — прыжок | ЛКМ — атака | E — взаимодействие / магазин | 1-4 — предметы
+  </div>
+</div>
+
+<script>
+// ============================================================
+// NEON DEPTHS — Roguelike
+// ============================================================
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap');
+const miniCtx = miniCanvas.getContext('2d');
+
+// ---------- КОНСТАНТЫ ----------
+const TILE_W = 64;
+const TILE_H = 32;
+const MAP_SIZE = 40;
+const VIEW_W = canvas.width;
+const VIEW_H = canvas.height;
+
+const TILE = { VOID: 0, FLOOR: 1, WALL: 2, DOOR: 3, EXIT: 4 };
+
+// ---------- СОСТОЯНИЕ ----------
+const STATE = { MENU: 'menu', PLAYING: 'playing', DEAD: 'dead', WIN: 'win', SHOP: 'shop' };
+let gameState = STATE.MENU;
+let floor = 1;
+let kills = 0;
+let fragments = 0;
+let coins = 0;
+let gameTime = 0;
+
+// ---------- КАРТА ----------
+let map = [];
+let rooms = [];
+let visibleTiles = new Set();
+let exploredTiles = new Set();
+
+// ---------- СУЩНОСТИ ----------
+let player = null;
+let enemies = [];
+let items = [];
+let projectiles = [];
+let particles = [];
+let npcs = [];
+let shops = [];
+
+// ---------- КАМЕРА ----------
+let camera = { x: 0, y: 0 };
+
+// ---------- ГЛИТЧ ----------
+let glitch = { intensity: 0, duration: 0, time: 0 };
+
+// ---------- ВВОД ----------
+const keys = {};
+let mouse = { x: 0, y: 0, down: false };
+
+// ---------- АПГРЕЙДЫ МАГАЗИНА ----------
+const SHOP_UPGRADES = [
+  { id: 'hp', name: '+25 МАКС. HP', price: 15, apply: (p) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }, repeatable: true },
+  { id: 'dmg', name: '+5 УРОН', price: 20, apply: (p) => { p.damage += 5; }, repeatable: true },
+  { id: 'def', name: '+3 ЗАЩИТА', price: 18, apply: (p) => { p.defense += 3; }, repeatable: true },
+  { id: 'speed', name: '+0.5 СКОРОСТЬ', price: 12, apply: (p) => { p.speed += 0.5; }, repeatable: true },
+  { id: 'atkspd', name: '+0.3 СКОР.АТАКИ', price: 22, apply: (p) => { p.attackSpeed += 0.3; }, repeatable: true },
+  { id: 'heal', name: 'ПОЛНЫЙ РЕМОНТ', price: 10, apply: (p) => { p.hp = p.maxHp; p.energy = p.maxEnergy; p.hunger = p.maxHunger; }, repeatable: true }
+];
+
+// ============================================================
+// УТИЛИТЫ
+// ============================================================
+function rand(min, max) { return Math.random() * (max - min) + min; }
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function tileToScreen(tx, ty) {
+  return { x: (tx - ty) * (TILE_W / 2), y: (tx + ty) * (TILE_H / 2) };
+}
+function screenToTile(sx, sy) {
+  const x = sx / (TILE_W / 2);
+  const y = sy / (TILE_H / 2);
+  return { tx: (x + y) / 2, ty: (y - x) / 2 };
+}
+
+// ============================================================
+// ГЕНЕРАЦИЯ КАРТЫ
+// ============================================================
+function generateMap() {
+  map = [];
+  rooms = [];
+  visibleTiles.clear();
+  exploredTiles.clear();
+  for (let y = 0; y < MAP_SIZE; y++) {
+    map[y] = [];
+    for (let x = 0; x < MAP_SIZE; x++) map[y][x] = TILE.VOID;
+  }
+
+  const leaves = [];
+  function split(x, y, w, h, depth) {
+    if (depth === 0 || w < 8 || h < 8) {
+      const rw = randInt(5, Math.min(w - 2, 10));
+      const rh = randInt(5, Math.min(h - 2, 10));
+      const rx = x + randInt(1, Math.max(1, w - rw - 1));
+      const ry = y + randInt(1, Math.max(1, h - rh - 1));
+      leaves.push({ x: rx, y: ry, w: rw, h: rh, cx: rx + Math.floor(rw/2), cy: ry + Math.floor(rh/2) });
+      return;
+    }
+    const horiz = w < h ? true : (h < w ? false : Math.random() < 0.5);
+    if (horiz) {
+      const sp = randInt(Math.floor(h * 0.35), Math.floor(h * 0.65));
+      split(x, y, w, sp, depth - 1);
+      split(x, y + sp, w, h - sp, depth - 1);
+    } else {
+      const sp = randInt(Math.floor(w * 0.35), Math.floor(w * 0.65));
+      split(x, y, sp, h, depth - 1);
+      split(x + sp, y, w - sp, h, depth - 1);
+    }
+  }
+  split(1, 1, MAP_SIZE - 2, MAP_SIZE - 2, 4);
+
+  for (const room of leaves) {
+    for (let y = room.y; y < room.y + room.h; y++) {
+      for (let x = room.x; x < room.x + room.w; x++) {
+        if (x > 0 && y > 0 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1) map[y][x] = TILE.FLOOR;
+      }
+    }
+    rooms.push(room);
+  }
+
+  for (let i = 0; i < leaves.length - 1; i++) {
+    carveCorridor(leaves[i].cx, leaves[i].cy, leaves[i+1].cx, leaves[i+1].cy);
+  }
+  if (leaves.length > 3) {
+    carveCorridor(leaves[0].cx, leaves[0].cy, leaves[leaves.length-1].cx, leaves[leaves.length-1].cy);
+  }
+
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      if (map[y][x] === TILE.FLOOR) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE) {
+              if (map[ny][nx] === TILE.VOID) map[ny][nx] = TILE.WALL;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const exitRoom = leaves[leaves.length - 1];
+  map[exitRoom.cy][exitRoom.cx] = TILE.EXIT;
+}
+
+function carveCorridor(x1, y1, x2, y2) {
+  let x = x1, y = y1;
+  while (x !== x2) {
+    if (x > 0 && x < MAP_SIZE - 1 && y > 0 && y < MAP_SIZE - 1) {
+      if (map[y][x] === TILE.VOID || map[y][x] === TILE.WALL) map[y][x] = TILE.FLOOR;
+    }
+    x += x < x2 ? 1 : -1;
+  }
+  while (y !== y2) {
+    if (x > 0 && x < MAP_SIZE - 1 && y > 0 && y < MAP_SIZE - 1) {
+      if (map[y][x] === TILE.VOID || map[y][x] === TILE.WALL) map[y][x] = TILE.FLOOR;
+    }
+    y += y < y2 ? 1 : -1;
+  }
+}
+
+function isWalkable(tx, ty) {
+  const x = Math.floor(tx), y = Math.floor(ty);
+  if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return false;
+  const t = map[y][x];
+  return t === TILE.FLOOR || t === TILE.DOOR || t === TILE.EXIT;
+}
+
+// ============================================================
+// ИГРОК
+// ============================================================
+function createPlayer(tx, ty) {
+  return {
+    x: tx + 0.5, y: ty + 0.5,
+    hp: 100, maxHp: 100,
+    energy: 100, maxEnergy: 100,
+    hunger: 100, maxHunger: 100,
+    damage: 18, defense: 4,
+    speed: 3.5,
+    attackRange: 1.6,
+    attackCooldown: 0,
+    attackSpeed: 1.2,
+    inventory: [],
+    invulnTime: 0,
+    facing: { x: 1, y: 0 },
+    attackAnim: 0,
+    jumpHeight: 0,
+    jumpVel: 0,
+    isJumping: false,
+    jumpCooldown: 0
+  };
+}
+
+// ============================================================
+// ВРАГИ
+// ============================================================
+const ENEMY_TYPES = {
+  scout: { name: 'Scout', hp: 30, damage: 8, defense: 2, speed: 2.8, range: 1.3, detect: 5, color: '#f0f', size: 0.35, xp: 10, coinDrop: [1, 3] },
+  guardian: { name: 'Guardian', hp: 80, damage: 22, defense: 10, speed: 1.5, range: 1.8, detect: 6, color: '#f80', size: 0.5, xp: 25, coinDrop: [3, 6] },
+  hunter: { name: 'Hunter', hp: 45, damage: 14, defense: 4, speed: 2.2, range: 6, detect: 8, color: '#0ff', size: 0.4, xp: 20, ranged: true, projSpeed: 7, coinDrop: [2, 5] },
+  boss: { name: 'Core Guardian', hp: 250, damage: 30, defense: 12, speed: 1.8, range: 2.2, detect: 10, color: '#f00', size: 0.7, xp: 100, isBoss: true, coinDrop: [15, 25] }
+};
+
+function spawnEnemy(type, tx, ty) {
+  const t = ENEMY_TYPES[type];
+  return {
+    type, x: tx + 0.5, y: ty + 0.5,
+    hp: t.hp, maxHp: t.hp,
+    damage: t.damage, defense: t.defense,
+    speed: t.speed, range: t.range, detect: t.detect,
+    color: t.color, size: t.size,
+    xp: t.xp, ranged: t.ranged, projSpeed: t.projSpeed,
+    isBoss: t.isBoss, coinDrop: t.coinDrop,
+    state: 'idle', stateTime: 0, attackCd: 0,
+    patrolTarget: null, hitFlash: 0, name: t.name
+  };
+}
+
+function populateLevel() {
+  enemies = [];
+  items = [];
+  npcs = [];
+  shops = [];
+
+  const startRoom = rooms[0];
+  player = createPlayer(startRoom.cx, startRoom.cy);
+
+  for (let i = 1; i < rooms.length; i++) {
+    const room = rooms[i];
+    const count = randInt(1, 3);
+    for (let j = 0; j < count; j++) {
+      const tx = randInt(room.x + 1, room.x + room.w - 2);
+      const ty = randInt(room.y + 1, room.y + room.h - 2);
+      if (map[ty][tx] !== TILE.FLOOR) continue;
+
+      let type = 'scout';
+      const r = Math.random();
+      if (floor >= 2 && r < 0.3) type = 'hunter';
+      else if (r < 0.4) type = 'guardian';
+      enemies.push(spawnEnemy(type, tx, ty));
+    }
+
+    // Монеты
+    const coinCount = randInt(2, 5);
+    for (let j = 0; j < coinCount; j++) {
+      const tx = randInt(room.x + 1, room.x + room.w - 2);
+      const ty = randInt(room.y + 1, room.y + room.h - 2);
+      if (map[ty][tx] === TILE.FLOOR) {
+        items.push(createItem('coin', tx + 0.5, ty + 0.5));
+      }
+    }
+
+    // Прочие предметы
+    if (Math.random() < 0.5) {
+      const tx = randInt(room.x + 1, room.x + room.w - 2);
+      const ty = randInt(room.y + 1, room.y + room.h - 2);
+      if (map[ty][tx] === TILE.FLOOR) {
+        const r = Math.random();
+        let itemType = r < 0.4 ? 'energy' : (r < 0.7 ? 'fuel' : 'repair');
+        items.push(createItem(itemType, tx + 0.5, ty + 0.5));
+      }
+    }
+  }
+
+  // Фрагмент ядра
+  if (fragments < 3) {
+    const fragRoom = rooms[Math.floor(rooms.length / 2)];
+    items.push(createItem('fragment', fragRoom.cx + 0.5, fragRoom.cy + 0.5));
+  }
+
+  // Босс
+  if (floor >= 2 && rooms.length > 3) {
+    const bossRoom = rooms[rooms.length - 2];
+    enemies.push(spawnEnemy('boss', bossRoom.cx, bossRoom.cy));
+  }
+
+  // Light Keeper NPC
+  if (rooms.length > 2 && floor === 1) {
+    const npcRoom = rooms[1];
+    npcs.push({
+      x: npcRoom.cx + 0.5, y: npcRoom.cy + 0.5,
+      type: 'lightkeeper', talked: false, name: 'Light Keeper',
+      rewardGiven: false
+    });
+  }
+
+  // Торговые автоматы
+  for (let i = 2; i < rooms.length; i += 2) {
+    const room = rooms[i];
+    const tx = room.x + 1;
+    const ty = room.y + 1;
+    if (map[ty] && map[ty][tx] === TILE.FLOOR) {
+      shops.push({ x: tx + 0.5, y: ty + 0.5 });
+    }
+  }
+}
+
+// ============================================================
+// ПРЕДМЕТЫ
+// ============================================================
+const ITEM_DEFS = {
+  coin: { name: 'Монета', color: '#fd0', value: 1 },
+  energy: { name: 'Энергоячейка', color: '#ff0', effect: (p) => { p.energy = Math.min(p.maxEnergy, p.energy + 35); }, desc: '+35 ТЕПЛА' },
+  fuel: { name: 'Топливо', color: '#0f0', effect: (p) => { p.hunger = Math.min(p.maxHunger, p.hunger + 30); }, desc: '+30 ТОПЛИВА' },
+  repair: { name: 'Ремкомплект', color: '#f55', effect: (p) => { p.hp = Math.min(p.maxHp, p.hp + 40); }, desc: '+40 HP' },
+  fragment: { name: 'Фрагмент Ядра', color: '#f0f', desc: 'КВЕСТОВЫЙ' }
+};
+
+function createItem(type, x, y) {
+  const def = ITEM_DEFS[type];
+  return { type, x, y, name: def.name, color: def.color, bob: Math.random() * Math.PI * 2, value: def.value || 0 };
+}
+
+// ============================================================
+// ВВОД
+// ============================================================
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === ' ') e.preventDefault();
+
+  if (gameState === STATE.PLAYING) {
+    if (e.key >= '1' && e.key <= '4') useInventoryItem(parseInt(e.key) - 1);
+    if (k === 'e' || k === 'у') interact();
+  } else if (gameState === STATE.SHOP) {
+    if (k === 'e' || k === 'у' || k === 'escape') closeShop();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+  mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+});
+canvas.addEventListener('mousedown', (e) => {
+  mouse.down = true;
+  if (gameState === STATE.PLAYING && player && player.attackCooldown <= 0) {
+    // Обновляем facing по курсору перед атакой
+    const ps = tileToScreen(player.x, player.y);
+    const msx = mouse.x - VIEW_W / 2 + camera.x;
+    const msy = mouse.y - VIEW_H / 2 + camera.y;
+    const mt = screenToTile(msx - ps.x, msy - ps.y);
+    const mlen = Math.hypot(mt.tx, mt.ty);
+    if (mlen > 0.1) player.facing = { x: mt.tx / mlen, y: mt.ty / mlen };
+    playerAttack();
+    player.attackCooldown = 1 / player.attackSpeed;
+    player.attackAnim = 0.25;
+  }
+});
+canvas.addEventListener('mouseup', () => { mouse.down = false; });
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+function startGame() {
+  document.getElementById('overlay').classList.add('hidden');
+  floor = 1;
+  kills = 0;
+  fragments = 0;
+  coins = 0;
+  gameState = STATE.PLAYING;
+  generateMap();
+  populateLevel();
+  log('СИСТЕМЫ ОНЛАЙН. Этаж ' + floor, 'info');
+  log('Найди 3 фрагмента ядра и собирай монеты!', 'info');
+}
+
+function showEndScreen(win) {
+  const ov = document.getElementById('overlay');
+  ov.classList.remove('hidden');
+  ov.innerHTML = win
+    ? `<h1 style="color:#0f0;text-shadow:0 0 20px #0f0;">ВЫХОД НАЙДЕН</h1>
+       <p>Ты собрал все фрагменты ядра. Система пробуждается.</p>
+       <p>Этажей: ${floor} | Убийств: ${kills} | Монет: ${coins}</p>
+       <button onclick="location.reload()">НОВАЯ ИГРА</button>`
+    : `<h2>СИСТЕМНЫЙ СБОЙ</h2>
+       <p style="color:#f55;">UNIT-7 уничтожен. Этаж: ${floor}</p>
+       <p>Убийств: ${kills} | Фрагментов: ${fragments}/3 | Монет: ${coins}</p>
+       <button onclick="location.reload()">ПЕРЕЗАГРУЗКА</button>`;
+}
+
+// ============================================================
+// ИНВЕНТАРЬ / МАГАЗИН / ВЗАИМОДЕЙСТВИЕ
+// ============================================================
+function pickupItem(item) {
+  if (item.type === 'coin') {
+    coins += item.value;
+    log('+' + item.value + ' монета', 'coin');
+    spawnParticles(item.x, item.y, '#fd0', 8);
+    items = items.filter(i => i !== item);
+    return;
+  }
+  if (player.inventory.length < 4) {
+    player.inventory.push(item);
+    log('Подобрано: ' + item.name, 'info');
+    items = items.filter(i => i !== item);
+  } else {
+    log('Рюкзак полон!', 'dmg');
+  }
+}
+
+function useInventoryItem(idx) {
+  if (idx >= player.inventory.length) return;
+  const item = player.inventory[idx];
+  const def = ITEM_DEFS[item.type];
+  if (def.effect) {
+    def.effect(player);
+    log('Использовано: ' + item.name + ' (' + def.desc + ')', 'heal');
+    player.inventory.splice(idx, 1);
+  }
+}
+
+function interact() {
+  // NPC
+  for (const npc of npcs) {
+    if (dist(player.x, player.y, npc.x, npc.y) < 1.5 && !npc.talked) {
+      npc.talked = true;
+      // Награда: бонус к урону
+      player.damage += 5;
+      player.maxHp += 20;
+      player.hp += 20;
+      log('Light Keeper: "Твои сенсоры слабы... Держи."', 'info');
+      log('+5 УРОН, +20 МАКС. HP', 'heal');
+      spawnParticles(npc.x, npc.y, '#0ff', 30);
+      return;
+    }
+  }
+
+  // Магазин
+  for (const shop of shops) {
+    if (dist(player.x, player.y, shop.x, shop.y) < 1.8) {
+      openShop();
+      return;
+    }
+  }
+
+  // Выход
+  const tx = Math.floor(player.x), ty = Math.floor(player.y);
+  if (map[ty] && map[ty][tx] === TILE.EXIT) {
+    if (fragments >= 3) {
+      log('ЯДРО АКТИВИРОВАНО!', 'info');
+      gameState = STATE.WIN;
+      showEndScreen(true);
+    } else {
+      log('Нужно больше фрагментов ядра (' + fragments + '/3)', 'dmg');
+    }
+  }
+}
+
+// ============================================================
+// МАГАЗИН
+// ============================================================
+function openShop() {
+  gameState = STATE.SHOP;
+  const panel = document.getElementById('shop-panel');
+  const list = document.getElementById('shop-items');
+  list.innerHTML = '';
+  SHOP_UPGRADES.forEach((upg, idx) => {
+    const div = document.createElement('div');
+    div.className = 'shop-item' + (coins < upg.price ? ' disabled' : '');
+    div.innerHTML = `<span class="name">${upg.name}</span><span class="price">◉ ${upg.price}</span>`;
+    div.onclick = () => buyUpgrade(idx);
+    list.appendChild(div);
+  });
+  panel.style.display = 'block';
+  log('ТОРГОВЫЙ АВТОМАТ активирован', 'info');
+}
+
+function closeShop() {
+  document.getElementById('shop-panel').style.display = 'none';
+  gameState = STATE.PLAYING;
+}
+
+function buyUpgrade(idx) {
+  const upg = SHOP_UPGRADES[idx];
+  if (coins < upg.price) {
+    log('Недостаточно монет!', 'dmg');
+    return;
+  }
+  coins -= upg.price;
+  upg.apply(player);
+  log('КУПЛЕНО: ' + upg.name, 'heal');
+  spawnParticles(player.x, player.y, '#fd0', 20);
+  openShop();
+}
+
+// ============================================================
+// ЛОГ
+// ============================================================
+const logEl = document.getElementById('log');
+function log(msg, type = '') {
+  const div = document.createElement('div');
+  div.className = 'log-entry ' + type;
+  div.textContent = '> ' + msg;
+  logEl.appendChild(div);
+  while (logEl.children.length > 6) logEl.removeChild(logEl.firstChild);
+}
+
+// ============================================================
+// ЧАСТИЦЫ
+// ============================================================
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: rand(-2, 2), vy: rand(-2, 2),
+      life: rand(0.3, 0.8), maxLife: 0.8,
+      color, size: rand(2, 5)
+    });
+  }
+}
+
+// ============================================================
+// ОБНОВЛЕНИЕ
+// ============================================================
+let lastTime = performance.now();
+
+function update(dt) {
+  if (gameState !== STATE.PLAYING) return;
+  gameTime += dt;
+
+  // Деградация
+  player.hunger -= 0.8 * dt;
+  player.energy -= 0.5 * dt;
+  player.hunger = Math.max(0, player.hunger);
+  player.energy = Math.max(0, player.energy);
+
+  if (player.hunger <= 0) {
+    player.hp -= 3 * dt;
+    if (Math.floor(gameTime * 2) % 2 === 0) triggerGlitch(0.3);
+  }
+  if (player.energy <= 0) {
+    player.hp -= 4 * dt;
+  }
+
+  if (player.hp <= 0) {
+    gameState = STATE.DEAD;
+    showEndScreen(false);
+    return;
+  }
+
+  // Движение
+  let dx = 0, dy = 0;
+  if (keys['w'] || keys['ц'] || keys['arrowup']) { dx -= 1; dy -= 1; }
+  if (keys['s'] || keys['ы'] || keys['arrowdown']) { dx += 1; dy += 1; }
+  if (keys['a'] || keys['ф'] || keys['arrowleft']) { dx -= 1; dy += 1; }
+  if (keys['d'] || keys['в'] || keys['arrowright']) { dx += 1; dy -= 1; }
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    dx /= len; dy /= len;
+    player.facing = { x: dx, y: dy };
+
+    const nx = player.x + dx * player.speed * dt;
+    const ny = player.y + dy * player.speed * dt;
+    if (isWalkable(nx, player.y)) player.x = nx;
+    if (isWalkable(player.x, ny)) player.y = ny;
+  }
+
+  // Прыжок
+  player.jumpCooldown -= dt;
+  if (keys[' '] && !player.isJumping && player.jumpCooldown <= 0) {
+    player.isJumping = true;
+    player.jumpVel = 8;
+    player.jumpCooldown = 0.5;
+    spawnParticles(player.x, player.y, '#0ff', 6);
+  }
+  if (player.isJumping) {
+    player.jumpHeight += player.jumpVel * dt;
+    player.jumpVel -= 20 * dt;
+    if (player.jumpHeight <= 0) {
+      player.jumpHeight = 0;
+      player.jumpVel = 0;
+      player.isJumping = false;
+    }
+  }
+
+  // Атака
+  player.attackCooldown -= dt;
+  player.attackAnim -= dt;
+
+  // Подбор предметов
+  for (const item of [...items]) {
+    if (dist(player.x, player.y, item.x, item.y) < 0.7) {
+      if (item.type === 'fragment') {
+        fragments++;
+        log('ФРАГМЕНТ ЯДРА НАЙДЕН! (' + fragments + '/3)', 'info');
+        items = items.filter(i => i !== item);
+        spawnParticles(item.x, item.y, '#f0f', 40);
+        triggerGlitch(0.5);
+      } else {
+        pickupItem(item);
+      }
+    }
+  }
+
+  for (const e of enemies) updateEnemy(e, dt);
+
+  for (const p of projectiles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (!isWalkable(p.x, p.y)) p.life = 0;
+    if (dist(p.x, p.y, player.x, player.y) < 0.5) {
+      damagePlayer(p.damage);
+      p.life = 0;
+      spawnParticles(p.x, p.y, '#f00', 10);
+    }
+  }
+  projectiles = projectiles.filter(p => p.life > 0);
+
+  for (const p of particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+
+  const ps = tileToScreen(player.x, player.y);
+  camera.x += (ps.x - camera.x) * 0.1;
+  camera.y += (ps.y - camera.y) * 0.1;
+
+  if (glitch.duration > 0) {
+    glitch.duration -= dt;
+    glitch.time += dt;
+  } else {
+    glitch.intensity = 0;
+  }
+
+  if (player.invulnTime > 0) player.invulnTime -= dt;
+
+  updateVisibility();
+}
+
+function playerAttack() {
+  let dirX = player.facing.x, dirY = player.facing.y;
+
+  for (const e of enemies) {
+    const dx = e.x - player.x, dy = e.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d < player.attackRange) {
+      const dot = (dx * dirX + dy * dirY) / d;
+      if (dot > 0.3) {
+        const dmg = Math.max(1, player.damage - e.defense + randInt(-2, 2));
+        e.hp -= dmg;
+        e.hitFlash = 0.2;
+        spawnParticles(e.x, e.y, e.color, 8);
+        log('Урон ' + e.name + ': ' + dmg, 'dmg');
+        if (e.hp <= 0) {
+          kills++;
+          const coinCount = randInt(e.coinDrop[0], e.coinDrop[1]);
+          for (let i = 0; i < coinCount; i++) {
+            items.push(createItem('coin', e.x + rand(-0.3, 0.3), e.y + rand(-0.3, 0.3)));
+          }
+          log(e.name + ' уничтожен (+' + coinCount + '◉)', 'info');
+          spawnParticles(e.x, e.y, e.color, 25);
+          if (e.isBoss) {
+            items.push(createItem('fragment', e.x, e.y));
+            log('БОСС УБИТ! Фрагмент ядра выпал.', 'info');
+          }
+        }
+      }
+    }
+  }
+  enemies = enemies.filter(e => e.hp > 0);
+}
+
+function damagePlayer(dmg) {
+  if (player.invulnTime > 0) return;
+  if (player.isJumping) return;
+  const actual = Math.max(1, dmg - player.defense);
+  player.hp -= actual;
+  player.invulnTime = 0.5;
+  triggerGlitch(Math.min(1, actual / 15));
+  spawnParticles(player.x, player.y, '#f00', 12);
+  log('Получен урон: ' + actual, 'dmg');
+}
+
+function triggerGlitch(intensity) {
+  glitch.intensity = Math.max(glitch.intensity, intensity);
+  glitch.duration = Math.max(glitch.duration, 0.2 + intensity * 0.3);
+}
+
+// ============================================================
+// ИИ ВРАГОВ
+// ============================================================
+function updateEnemy(e, dt) {
+  e.attackCd -= dt;
+  e.stateTime += dt;
+  if (e.hitFlash > 0) e.hitFlash -= dt;
+
+  const d = dist(e.x, e.y, player.x, player.y);
+  const canSee = d < e.detect;
+
+  if (canSee) {
+    e.state = d < e.range ? 'attack' : 'chase';
+  } else {
+    if (e.state === 'chase' || e.state === 'attack') {
+      e.state = 'search';
+      e.stateTime = 0;
+    }
+  }
+
+  if (e.state === 'chase') {
+    const dx = player.x - e.x, dy = player.y - e.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0.1) {
+      const nx = e.x + (dx / len) * e.speed * dt;
+      const ny = e.y + (dy / len) * e.speed * dt;
+      if (isWalkable(nx, e.y)) e.x = nx;
+      if (isWalkable(e.x, ny)) e.y = ny;
+    }
+  } else if (e.state === 'attack') {
+    if (e.attackCd <= 0) {
+      if (e.ranged) {
+        const dx = player.x - e.x, dy = player.y - e.y;
+        const len = Math.hypot(dx, dy);
+        projectiles.push({
+          x: e.x, y: e.y,
+          vx: (dx / len) * e.projSpeed,
+          vy: (dy / len) * e.projSpeed,
+          damage: e.damage, life: 2, color: e.color
+        });
+        e.attackCd = 1.5;
+      } else {
+        if (d < e.range + 0.3) {
+          damagePlayer(e.damage);
+          e.attackCd = e.isBoss ? 1.2 : 1.0;
+        }
+      }
+    }
+  } else {
+    if (!e.patrolTarget || dist(e.x, e.y, e.patrolTarget.x, e.patrolTarget.y) < 0.3) {
+      e.patrolTarget = { x: e.x + rand(-2, 2), y: e.y + rand(-2, 2) };
+    }
+    const dx = e.patrolTarget.x - e.x, dy = e.patrolTarget.y - e.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0.1) {
+      const nx = e.x + (dx / len) * e.speed * 0.4 * dt;
+      const ny = e.y + (dy / len) * e.speed * 0.4 * dt;
+      if (isWalkable(nx, e.y)) e.x = nx;
+      if (isWalkable(e.x, ny)) e.y = ny;
+    }
+  }
+}
+
+// ============================================================
+// ВИДИМОСТЬ — БЕЗ СЛЕПОТЫ, ВСЯ КАРТА ВИДИМА
+// ============================================================
+function isVisible() { return true; }
+
+function updateVisibility() {
+  visibleTiles.clear();
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      if (map[y][x] !== TILE.VOID) {
+        const key = y * MAP_SIZE + x;
+        visibleTiles.add(key);
+        exploredTiles.add(key);
+      }
+    }
+  }
+}
+
+// ============================================================
+// РЕНДЕРИНГ
+// ============================================================
+function render() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  ctx.fillStyle = 'rgba(0, 40, 60, 0.15)';
+  for (let y = 0; y < VIEW_H; y += 4) ctx.fillRect(0, y, VIEW_W, 1);
+
+  renderMap();
+  renderItems();
+  renderShops();
+  renderNPCs();
+  renderEnemies();
+  renderPlayer();
+  renderProjectiles();
+  renderParticles();
+
+  if (glitch.duration > 0) renderGlitch();
+
+  updateHUD();
+  renderMinimap();
+}
+
+function renderMap() {
+  const tiles = [];
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const t = map[y][x];
+      if (t === TILE.VOID) continue;
+      const s = tileToScreen(x, y);
+      const sx = s.x - camera.x + VIEW_W / 2;
+      const sy = s.y - camera.y + VIEW_H / 2;
+      if (sx < -TILE_W || sx > VIEW_W + TILE_W || sy < -TILE_H * 2 || sy > VIEW_H + TILE_H * 2) continue;
+      tiles.push({ x, y, t, sx, sy, depth: x + y });
+    }
+  }
+  tiles.sort((a, b) => a.depth - b.depth);
+
+  for (const tile of tiles) {
+    drawTile(tile.sx, tile.sy, tile.t, 1, true);
+  }
+}
+
+function drawTile(sx, sy, type, alpha, visible) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  if (type === TILE.FLOOR) {
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+    ctx.lineTo(sx, sy + TILE_H);
+    ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2);
+    ctx.closePath();
+
+    ctx.fillStyle = 'rgb(30, 40, 55)';
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(0, 255, 255, 0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    if (Math.random() < 0.02) {
+      ctx.fillStyle = 'rgba(0, 255, 255, 0.3)';
+      ctx.fillRect(sx - 5 + Math.random() * 20, sy + 5 + Math.random() * 15, 2, 2);
+    }
+  } else if (type === TILE.WALL) {
+    const wallH = 24;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - wallH);
+    ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2 - wallH);
+    ctx.lineTo(sx, sy + TILE_H - wallH);
+    ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2 - wallH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgb(50, 60, 80)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(sx - TILE_W / 2, sy + TILE_H / 2 - wallH);
+    ctx.lineTo(sx, sy + TILE_H - wallH);
+    ctx.lineTo(sx, sy + TILE_H);
+    ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2);
+    ctx.closePath();
+    ctx.fillStyle = 'rgb(30, 40, 55)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(sx + TILE_W / 2, sy + TILE_H / 2 - wallH);
+    ctx.lineTo(sx, sy + TILE_H - wallH);
+    ctx.lineTo(sx, sy + TILE_H);
+    ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+    ctx.closePath();
+    ctx.fillStyle = 'rgb(20, 28, 40)';
+    ctx.fill();
+
+    if (Math.random() < 0.3) {
+      ctx.strokeStyle = `rgba(255, 0, 255, ${0.3 + Math.random() * 0.4})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx - TILE_W / 2 + 4, sy + TILE_H / 2 - wallH / 2);
+      ctx.lineTo(sx - 4, sy + TILE_H - wallH / 2);
+      ctx.stroke();
+    }
+  } else if (type === TILE.EXIT) {
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+    ctx.lineTo(sx, sy + TILE_H);
+    ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2);
+    ctx.closePath();
+    const pulse = 0.5 + Math.sin(gameTime * 4) * 0.5;
+    ctx.fillStyle = `rgba(255, 0, 255, ${0.3 + pulse * 0.4})`;
+    ctx.fill();
+    ctx.strokeStyle = '#f0f';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('EXIT', sx, sy + TILE_H / 2 + 3);
+  }
+  ctx.restore();
+}
+
+function renderPlayer() {
+  const s = tileToScreen(player.x, player.y);
+  const sx = s.x - camera.x + VIEW_W / 2;
+  const sy = s.y - camera.y + VIEW_H / 2 - player.jumpHeight * 4;
+
+  // Тень
+  ctx.fillStyle = `rgba(0,0,0,${0.5 - player.jumpHeight * 0.05})`;
+  ctx.beginPath();
+  ctx.ellipse(sx, s.y - camera.y + VIEW_H / 2 + TILE_H / 2 + 2, 14 - player.jumpHeight, 5 - player.jumpHeight * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const blink = player.invulnTime > 0 && Math.floor(gameTime * 20) % 2 === 0;
+  if (!blink) {
+    ctx.fillStyle = '#234';
+    ctx.fillRect(sx - 8, sy - 5, 5, 10);
+    ctx.fillRect(sx + 3, sy - 5, 5, 10);
+
+    ctx.fillStyle = '#0af';
+    ctx.fillRect(sx - 10, sy - 20, 20, 18);
+
+    ctx.fillStyle = '#0cf';
+    ctx.fillRect(sx - 8, sy - 30, 16, 12);
+
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = '#0ff';
+    ctx.shadowBlur = 15;
+    ctx.fillRect(sx - 3, sy - 26, 6, 3);
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 30);
+    ctx.lineTo(sx, sy - 36);
+    ctx.stroke();
+    ctx.fillStyle = '#f00';
+    ctx.fillRect(sx - 1, sy - 37, 2, 2);
+
+    if (player.attackAnim > 0) {
+      ctx.strokeStyle = '#ff0';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#ff0';
+      ctx.shadowBlur = 15;
+      const ang = Math.atan2(player.facing.y, player.facing.x);
+      const reach = 30;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 15);
+      ctx.lineTo(sx + Math.cos(ang) * reach * 0.7, sy - 15 + Math.sin(ang) * reach * 0.4);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+  }
+}
+
+function renderEnemies() {
+  const sorted = [...enemies].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  for (const e of sorted) {
+    const s = tileToScreen(e.x, e.y);
+    const sx = s.x - camera.x + VIEW_W / 2;
+    const sy = s.y - camera.y + VIEW_H / 2;
+    const size = e.size * TILE_W * 0.5;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + TILE_H / 2 + 2, size * 0.8, size * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const color = e.hitFlash > 0 ? '#fff' : e.color;
+    ctx.fillStyle = color;
+    ctx.shadowColor = e.color;
+    ctx.shadowBlur = 8;
+
+    if (e.isBoss) {
+      ctx.fillRect(sx - size, sy - size * 2, size * 2, size * 2);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(sx - size * 0.7, sy - size * 1.7, size * 1.4, size * 0.4);
+      ctx.fillStyle = '#f00';
+      ctx.fillRect(sx - size * 0.5, sy - size * 1.6, size, size * 0.2);
+    } else if (e.type === 'hunter') {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - size * 1.5);
+      ctx.lineTo(sx - size, sy);
+      ctx.lineTo(sx + size, sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.fillRect(sx - size * 0.3, sy - size * 0.8, size * 0.6, size * 0.2);
+    } else if (e.type === 'guardian') {
+      ctx.fillRect(sx - size, sy - size * 1.5, size * 2, size * 1.8);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(sx - size * 0.7, sy - size * 1.2, size * 1.4, size * 0.3);
+    } else {
+      ctx.beginPath();
+      ctx.arc(sx, sy - size * 0.7, size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.fillRect(sx - size * 0.6, sy - size * 0.9, size * 1.2, size * 0.2);
+    }
+    ctx.shadowBlur = 0;
+
+    if (e.hp < e.maxHp) {
+      const bw = 30;
+      ctx.fillStyle = '#400';
+      ctx.fillRect(sx - bw / 2, sy - size * 2 - 8, bw, 4);
+      ctx.fillStyle = '#f00';
+      ctx.fillRect(sx - bw / 2, sy - size * 2 - 8, bw * (e.hp / e.maxHp), 4);
+    }
+  }
+}
+
+function renderItems() {
+  for (const item of items) {
+    const s = tileToScreen(item.x, item.y);
+    const sx = s.x - camera.x + VIEW_W / 2;
+    const sy = s.y - camera.y + VIEW_H / 2 + Math.sin(gameTime * 3 + item.bob) * 3;
+
+    ctx.save();
+    ctx.shadowColor = item.color;
+    ctx.shadowBlur = 15;
+
+    if (item.type === 'coin') {
+      ctx.fillStyle = '#fd0';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fa0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(sx - 2, sy - 2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (item.type === 'fragment') {
+      ctx.translate(sx, sy);
+      ctx.rotate(gameTime * 2);
+      ctx.fillStyle = item.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(0, 10);
+      ctx.lineTo(-7, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = item.color;
+      ctx.fillRect(sx - 5, sy - 5, 10, 10);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx - 5, sy - 5, 10, 10);
+    }
+    ctx.restore();
+  }
+}
+
+function renderShops() {
+  for (const shop of shops) {
+    const s = tileToScreen(shop.x, shop.y);
+    const sx = s.x - camera.x + VIEW_W / 2;
+    const sy = s.y - camera.y + VIEW_H / 2;
+
+    const grad = ctx.createRadialGradient(sx, sy - 15, 0, sx, sy - 15, 50);
+    grad.addColorStop(0, 'rgba(255, 220, 0, 0.4)');
+    grad.addColorStop(1, 'rgba(255, 220, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(sx, sy - 15, 50, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#444';
+    ctx.fillRect(sx - 12, sy - 30, 24, 32);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(sx - 10, sy - 28, 20, 14);
+
+    const pulse = 0.5 + Math.sin(gameTime * 3) * 0.5;
+    ctx.fillStyle = `rgba(255, 220, 0, ${0.5 + pulse * 0.5})`;
+    ctx.fillRect(sx - 8, sy - 26, 16, 10);
+
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('◉', sx, sy - 18);
+
+    ctx.fillStyle = '#333';
+    ctx.fillRect(sx - 14, sy, 28, 4);
+
+    if (dist(player.x, player.y, shop.x, shop.y) < 2) {
+      ctx.fillStyle = '#fd0';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('[E] МАГАЗИН', sx, sy - 45);
+    }
+  }
+}
+
+function renderNPCs() {
+  for (const npc of npcs) {
+    const s = tileToScreen(npc.x, npc.y);
+    const sx = s.x - camera.x + VIEW_W / 2;
+    const sy = s.y - camera.y + VIEW_H / 2;
+
+    const grad = ctx.createRadialGradient(sx, sy - 15, 0, sx, sy - 15, 40);
+    grad.addColorStop(0, 'rgba(0, 255, 255, 0.4)');
+    grad.addColorStop(1, 'rgba(0, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(sx, sy - 15, 40, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = npc.talked ? '#088' : '#0ff';
+    ctx.fillRect(sx - 10, sy - 25, 20, 22);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(sx - 7, sy - 32, 14, 10);
+    ctx.fillStyle = '#0ff';
+    ctx.fillRect(sx - 3, sy - 28, 6, 3);
+
+    if (!npc.talked && dist(player.x, player.y, npc.x, npc.y) < 2) {
+      ctx.fillStyle = '#ff0';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('[E]', sx, sy - 45);
+      ctx.fillText(npc.name, sx, sy - 58);
+    }
+  }
+}
+
+function renderProjectiles() {
+  for (const p of projectiles) {
+    const s = tileToScreen(p.x, p.y);
+    const sx = s.x - camera.x + VIEW_W / 2;
+    const sy = s.y - camera.y + VIEW_H / 2;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function renderParticles() {
+  for (const p of particles) {
+    const s = tileToScreen(p.x, p.y);
+    const sx = s.x - camera.x + VIEW_W / 2;
+    const sy = s.y - camera.y + VIEW_H / 2;
+    ctx.globalAlpha = p.life / p.maxLife;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(sx - p.size / 2, sy - p.size / 2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function renderGlitch() {
+  const intensity = glitch.intensity;
+  const lines = Math.floor(intensity * 8);
+  for (let i = 0; i < lines; i++) {
+    const y = Math.random() * VIEW_H;
+    const h = Math.random() * 10 + 2;
+    const offset = (Math.random() - 0.5) * intensity * 40;
+    ctx.drawImage(canvas, 0, y, VIEW_W, h, offset, y, VIEW_W, h);
+  }
+  ctx.globalAlpha = intensity * 0.3;
+  for (let i = 0; i < 100 * intensity; i++) {
+    ctx.fillStyle = Math.random() < 0.5 ? '#fff' : '#0ff';
+    ctx.fillRect(Math.random() * VIEW_W, Math.random() * VIEW_H, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = `rgba(255, 0, 0, ${intensity * 0.1})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+// ============================================================
+// HUD / МИНИ-КАРТА
+// ============================================================
+function updateHUD() {
+  document.getElementById('hp').textContent = Math.max(0, Math.floor(player.hp));
+  document.getElementById('energy').textContent = Math.max(0, Math.floor(player.energy));
+  document.getElementById('hunger').textContent = Math.max(0, Math.floor(player.hunger));
+  document.getElementById('hp-fill').style.width = (player.hp / player.maxHp * 100) + '%';
+  document.getElementById('energy-fill').style.width = (player.energy / player.maxEnergy * 100) + '%';
+  document.getElementById('hunger-fill').style.width = (player.hunger / player.maxHunger * 100) + '%';
+  document.getElementById('floor').textContent = floor;
+  document.getElementById('kills').textContent = kills;
+  document.getElementById('frags').textContent = fragments;
+  document.getElementById('coins').textContent = coins;
+
+  const invList = document.getElementById('inv-list');
+  invList.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const div = document.createElement('div');
+    div.className = 'inv-item';
+    if (player.inventory[i]) {
+      const it = player.inventory[i];
+      div.innerHTML = `<span style="color:${it.color}">[${i+1}]</span> ${it.name}`;
+    } else {
+      div.innerHTML = `<span style="color:#444">[${i+1}]</span> —`;
+    }
+    invList.appendChild(div);
+  }
+}
+
+function renderMinimap() {
+  miniCtx.fillStyle = '#000';
+  miniCtx.fillRect(0, 0, 160, 160);
+  const scale = 160 / MAP_SIZE;
+
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      if (!exploredTiles.has(y * MAP_SIZE + x)) continue;
+      const t = map[y][x];
+      if (t === TILE.FLOOR) miniCtx.fillStyle = '#0aa';
+      else if (t === TILE.WALL) miniCtx.fillStyle = '#224';
+      else if (t === TILE.EXIT) miniCtx.fillStyle = '#f0f';
+      else continue;
+      miniCtx.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }
+
+  for (const shop of shops) {
+    miniCtx.fillStyle = '#fd0';
+    miniCtx.fillRect(shop.x * scale - 2, shop.y * scale - 2, 4, 4);
+  }
+
+  for (const e of enemies) {
+    miniCtx.fillStyle = e.color;
+    miniCtx.fillRect(e.x * scale - 1, e.y * scale - 1, 3, 3);
+  }
+
+  miniCtx.fillStyle = '#fff';
+  miniCtx.fillRect(player.x * scale - 2, player.y * scale - 2, 4, 4);
+}
+
+// ============================================================
+// ГЛАВНЫЙ ЦИКЛ
+// ============================================================
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  if (gameState === STATE.PLAYING || gameState === STATE.SHOP) render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
